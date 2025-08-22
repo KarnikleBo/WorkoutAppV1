@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Workout Log Tracker</title>
+
+  <!-- PWA bits -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#4f46e5">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Workout Log">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: "Inter", sans-serif; background-color: #f0f4f8; color: #334155; }
+    .container { max-width: 800px; margin: 2rem auto; padding: 1.5rem; background-color: #ffffff; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+    input, select, button, textarea { border-radius: 8px; padding: 0.75rem 1rem; border: 1px solid #cbd5e1; width: 100%; box-sizing: border-box; font-size: 1rem; color: #334155; }
+    button { background-color: #4f46e5; color: white; font-weight: 600; cursor: pointer; transition: background-color 0.2s ease-in-out; }
+    button:hover { background-color: #4338ca; }
+    .log-entry { background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem; margin-bottom: 0.75rem; display: flex; flex-direction: column; gap: 0.5rem; position: relative; }
+    .log-entry strong { color: #1e293b; }
+    .exercise-description { background-color: #e0f2fe; border-left: 4px solid #38b2ac; padding: 0.75rem 1rem; margin-top: 0.5rem; border-radius: 6px; font-size: 0.9rem; color: #2c5282; line-height: 1.4; }
+    canvas { background-color: #ffffff; border-radius: 8px; padding: 1rem; box-shadow: 0 2px 8px rgba(0,0,0,0.05); max-height: 400px; width: 100% !important; height: auto !important; }
+    .delete-log-btn { position: absolute; top: 0.5rem; right: 0.5rem; background: none; border: none; color: #ef4444; font-size: 1.2rem; cursor: pointer; padding: 0.2rem 0.4rem; border-radius: 50%; transition: background-color 0.2s ease-in-out; }
+    .delete-log-btn:hover { background-color: #fecaca; }
+    .input-group { display: none; }
+    .pr-entry { background-color: #f0fdf4; border: 1px solid #dcfce7; border-radius: 8px; padding: 1rem; margin-top: 1rem; font-size: 0.95rem; }
+    .pr-entry strong { color: #166534; }
+    .day-history-entry { background-color: #f0f8ff; border: 1px solid #e0f2fe; border-radius: 8px; padding: 0.75rem; margin-bottom: 0.5rem; font-size: 0.95rem; }
+    .day-history-entry strong { color: #1e3a8a; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1 class="text-3xl font-bold text-center mb-6 text-gray-800">Workout Log Tracker 🏋️‍♀️</h1>
+    <p class="text-center text-sm text-gray-600 mb-4">Data is saved in your browser's Local Storage.</p>
+
+    <div class="mb-8 p-6 bg-blue-50 border border-blue-200 rounded-lg">
+      <h2 class="text-2xl font-semibold mb-4 text-blue-800">Add New Log</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+        <div>
+          <label for="logDate" class="block text-sm font-medium text-gray-700 mb-1">Date</label>
+          <input type="date" id="logDate" class="focus:ring-blue-500 focus:border-blue-500">
+        </div>
+        <div>
+          <label for="activityTypeSelect" class="block text-sm font-medium text-gray-700 mb-1">Activity Type</label>
+          <select id="activityTypeSelect" class="focus:ring-blue-500 focus:border-blue-500">
+            <option value="strength">Strength Training</option>
+            <option value="running">Running</option>
+            <option value="stretching">Stretching/Yoga</option>
+          </select>
+        </div>
+        <div id="strengthDayTypeDiv" class="hidden">
+          <label for="strengthDayTypeSelect" class="block text-sm font-medium text-gray-700 mb-1">Muscle Group</label>
+          <select id="strengthDayTypeSelect" class="focus:ring-blue-500 focus:border-blue-500"></select>
+        </div>
+        <div>
+          <label for="exerciseNameSelect" class="block text-sm font-medium text-gray-700 mb-1">Exercise Name</label>
+          <select id="exerciseNameSelect" class="focus:ring-blue-500 focus:border-blue-500"></select>
+          <div id="exerciseDescriptionDisplay" class="exercise-description hidden"></div>
+          <input type="text" id="customExerciseName" placeholder="Enter custom exercise name" class="focus:ring-blue-500 focus:border-blue-500 mt-2 hidden">
+        </div>
+        <div id="strengthInputs" class="input-group">
+          <div>
+            <label for="sets" class="block text-sm font-medium text-gray-700 mb-1">Sets</label>
+            <input type="number" id="sets" placeholder="e.g., 3" class="focus:ring-blue-500 focus:border-blue-500">
+          </div>
+          <div>
+            <label for="reps" class="block text-sm font-medium text-gray-700 mb-1">Reps</label>
+            <input type="number" id="reps" placeholder="e.g., 10" class="focus:ring-blue-500 focus:border-blue-500">
+          </div>
+          <div>
+            <label for="weight" class="block text-sm font-medium text-gray-700 mb-1">Weight (lbs)</label>
+            <input type="number" id="weight" placeholder="e.g., 135" class="focus:ring-blue-500 focus:border-blue-500">
+          </div>
+        </div>
+        <div id="runningInputs" class="input-group">
+          <div>
+            <label for="distance" class="block text-sm font-medium text-gray-700 mb-1">Distance (miles)</label>
+            <input type="number" step="0.01" id="distance" placeholder="e.g., 4.0" class="focus:ring-blue-500 focus:border-blue-500">
+          </div>
+          <div>
+            <label for="runTime" class="block text-sm font-medium text-gray-700 mb-1">Time (minutes)</label>
+            <input type="number" step="0.01" id="runTime" placeholder="e.g., 36.5" class="focus:ring-blue-500 focus:border-blue-500">
+          </div>
+          <div>
+            <label for="averageSpeed" class="block text-sm font-medium text-gray-700 mb-1">Avg Speed (mph)</label>
+            <input type="text" id="averageSpeed" readonly class="bg-gray-100 focus:ring-blue-500 focus:border-blue-500">
+          </div>
+        </div>
+        <div id="stretchingInputs" class="input-group">
+          <div>
+            <label for="holdTime" class="block text-sm font-medium text-gray-700 mb-1">Hold Time (seconds)</label>
+            <input type="number" id="holdTime" placeholder="e.g., 60" class="focus:ring-blue-500 focus:border-blue-500">
+          </div>
+          <div>
+            <label for="stretchReps" class="block text-sm font-medium text-gray-700 mb-1">Repetitions</label>
+            <input type="number" id="stretchReps" placeholder="e.g., 12" class="focus:ring-blue-500 focus:border-blue-500">
+          </div>
+        </div>
+      </div>
+      <button id="addLogBtn" class="w-full py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg shadow-md">Add Log Entry</button>
+    </div>
+
+    <div class="mb-8 p-6 bg-yellow-50 border border-yellow-200 rounded-lg">
+      <h2 class="text-2xl font-semibold mb-4 text-yellow-800">Your Personal Records (PRs) 🏆</h2>
+      <div>
+        <label for="prExerciseSelect" class="block text-sm font-medium text-gray-700 mb-1">Select an Exercise to View PRs</label>
+        <select id="prExerciseSelect" class="mb-4"></select>
+      </div>
+      <div id="prStatsDisplay">
+        <p class="text-gray-500 text-center">Select an exercise above to see your records.</p>
+      </div>
+    </div>
+
+    <div class="mb-8 p-6 bg-green-50 border border-green-200 rounded-lg">
+      <h2 class="text-2xl font-semibold mb-4 text-green-800">Visualize Progress 📈</h2>
+      <label for="chartTypeSelect" class="block text-sm font-medium text-gray-700 mb-1">Chart Type</label>
+      <select id="chartTypeSelect" class="focus:ring-green-500 focus:border-green-500 mb-4">
+        <option value="overallStrengthVolume">Daily Strength Volume</option>
+        <option value="overallRunningDistance">Daily Running Distance</option>
+        <option value="overallStretchingTime">Daily Stretching Time</option>
+        <option value="individual">Single Session (Intra-Day) Progress</option>
+      </select>
+
+      <div id="strengthVolumeFilterOptions" class="hidden">
+        <label for="strengthVolumeFilterSelect" class="block text-sm font-medium text-gray-700 mb-1">Filter Strength Volume By</label>
+        <select id="strengthVolumeFilterSelect" class="focus:ring-green-500 focus:border-green-500 mb-4"></select>
+      </div>
+
+      <div id="individualChartOptions" class="hidden grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="md:col-span-1">
+          <label for="chartExerciseSelect" class="block text-sm font-medium text-gray-700 mb-1">Select Activity</label>
+          <select id="chartExerciseSelect" class="focus:ring-green-500 focus:border-green-500 mb-4"></select>
+        </div>
+        <div class="md:col-span-1">
+          <label for="chartDateSelect" class="block text-sm font-medium text-gray-700 mb-1">Select Date</label>
+          <input type="date" id="chartDateSelect" class="focus:ring-green-500 focus:border-green-500 mb-4">
+        </div>
+        <div class="md:col-span-1">
+          <label for="individualViewMode" class="block text-sm font-medium text-gray-700 mb-1">View</label>
+          <select id="individualViewMode" class="focus:ring-green-500 focus:border-green-500 mb-4">
+            <option value="barsLine">Weight (bars) + Reps (line)</option>
+            <option value="volume">Per-Set Volume (weight×reps)</option>
+          </select>
+        </div>
+      </div>
+
+      <canvas id="progressChart"></canvas>
+      <p id="noChartDataMessage" class="text-gray-500 text-center mt-4 hidden">No data available to display.</p>
+    </div>
+
+    <div class="mb-8 p-6 bg-indigo-50 border border-indigo-200 rounded-lg">
+      <h2 class="text-2xl font-semibold mb-4 text-indigo-800">Last 7 Days Overview</h2>
+      <div id="last7DaysDisplay" class="space-y-2"></div>
+    </div>
+
+    <div>
+      <h2 class="text-2xl font-semibold mb-4 text-gray-800">Today's Workout</h2>
+      <div id="workoutLogs" class="space-y-3">
+        <p id="noLogsMessage" class="text-gray-500 text-center">No workout logs yet for today. Add one above!</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    const elements = {
+      addLogBtn: document.getElementById('addLogBtn'), workoutLogsDiv: document.getElementById('workoutLogs'),
+      logDateInput: document.getElementById('logDate'), activityTypeSelect: document.getElementById('activityTypeSelect'),
+      strengthDayTypeDiv: document.getElementById('strengthDayTypeDiv'), strengthDayTypeSelect: document.getElementById('strengthDayTypeSelect'),
+      exerciseNameSelect: document.getElementById('exerciseNameSelect'), customExerciseNameInput: document.getElementById('customExerciseName'),
+      setsInput: document.getElementById('sets'), repsInput: document.getElementById('reps'), weightInput: document.getElementById('weight'),
+      distanceInput: document.getElementById('distance'), runTimeInput: document.getElementById('runTime'), averageSpeedInput: document.getElementById('averageSpeed'),
+      holdTimeInput: document.getElementById('holdTime'), stretchRepsInput: document.getElementById('stretchReps'),
+      noLogsMessage: document.getElementById('noLogsMessage'), exerciseDescriptionDisplay: document.getElementById('exerciseDescriptionDisplay'),
+      strengthInputs: document.getElementById('strengthInputs'), runningInputs: document.getElementById('runningInputs'), stretchingInputs: document.getElementById('stretchingInputs'),
+      prExerciseSelect: document.getElementById('prExerciseSelect'), prStatsDisplay: document.getElementById('prStatsDisplay'),
+      last7DaysDisplay: document.getElementById('last7DaysDisplay'), chartTypeSelect: document.getElementById('chartTypeSelect'),
+      individualChartOptions: document.getElementById('individualChartOptions'), chartExerciseSelect: document.getElementById('chartExerciseSelect'),
+      chartDateSelect: document.getElementById('chartDateSelect'), strengthVolumeFilterOptions: document.getElementById('strengthVolumeFilterOptions'),
+      strengthVolumeFilterSelect: document.getElementById('strengthVolumeFilterSelect'), progressChartCanvas: document.getElementById('progressChart'),
+      noChartDataMessage: document.getElementById('noChartDataMessage'),
+      individualViewMode: document.getElementById('individualViewMode')
+    };
+    let progressChartInstance = null;
+
+    // ======= YOUR EXERCISE CATALOG (US units) =======
+    const workoutRoutine = {
+      strength: {
+        "Chest": [
+          { name: "Bench Press (Barbell)", description: "Lie on bench; grip slightly wider than shoulders. Lower to mid-chest with elbows ~45°, press to lockout; keep scapulae retracted.", primaryTarget: "Chest", otherMuscles: "Triceps, Front Delts" },
+          { name: "Push-ups", description: "Plank position; lower chest to floor; press up keeping body in straight line.", primaryTarget: "Chest", otherMuscles: "Triceps, Front Delts, Core" },
+          { name: "Dumbbell Flyes", description: "On bench; slight elbow bend; arc DBs wide until chest stretch; return over chest.", primaryTarget: "Chest (Pecs)", otherMuscles: "Front Delts" }
+        ],
+        "Back": [
+          { name: "Pull-ups (Overhand)", description: "Overhand grip; pull chin over bar; lower under control.", primaryTarget: "Lats", otherMuscles: "Biceps, Rear Delts, Forearms" },
+          { name: "Seated Cable Row", description: "Neutral spine; pull handle to lower ribs; squeeze shoulder blades; control back.", primaryTarget: "Mid/Upper Back", otherMuscles: "Biceps, Rear Delts" },
+          { name: "Lat Pulldown", description: "Wide/medium overhand; pull bar to upper chest; avoid leaning back.", primaryTarget: "Lats", otherMuscles: "Biceps, Rear Delts" },
+          { name: "Supermans", description: "Prone; raise arms/chest/legs; brief hold; lower.", primaryTarget: "Lower Back (Erectors)", otherMuscles: "Glutes, Hamstrings" },
+          { name: "Back Extensions (Roman Chair)", description: "Hinge at hips; extend torso to neutral; avoid overextension.", primaryTarget: "Lower Back (Erectors)", otherMuscles: "Glutes, Hamstrings" }
+        ],
+        "Arms": [
+          { name: "Military Press / Overhead Press", description: "From rack or clean; brace core; press overhead; control down.", primaryTarget: "Shoulders (Delts)", otherMuscles: "Triceps, Upper Chest, Core" },
+          { name: "Shrugs (DB/Barbell)", description: "Arms straight; elevate shoulders toward ears; pause and lower.", primaryTarget: "Upper Traps", otherMuscles: "Levator Scapulae, Mid Traps" },
+          { name: "Bicep Curls (Dumbbell)", description: "Curl DBs; keep elbows close; control descent.", primaryTarget: "Biceps", otherMuscles: "Forearms" },
+          { name: "Bicep Curls (Barbell)", description: "Curl bar; avoid torso sway; full ROM.", primaryTarget: "Biceps", otherMuscles: "Forearms" },
+          { name: "Seated Dips", description: "Bench edges or bars; lower to ~90° elbows; press up.", primaryTarget: "Triceps", otherMuscles: "Chest, Shoulders" },
+          { name: "Skull Crushers", description: "Lying triceps extension; hinge at elbows only; full lockout.", primaryTarget: "Triceps", otherMuscles: "Shoulder Stabilizers" }
+        ],
+        "Lower Body": [
+          { name: "Back Squat", description: "Bar on upper back; sit back/down; knees track toes; drive up.", primaryTarget: "Quads, Glutes", otherMuscles: "Hamstrings, Core" },
+          { name: "Leg Press (Machine)", description: "Feet shoulder-width; lower to ~90° knees; press through mid-foot.", primaryTarget: "Quads, Glutes", otherMuscles: "Hamstrings, Calves" },
+          { name: "Calf Raise (Machine)", description: "Full plantar flexion; pause; slow eccentric.", primaryTarget: "Calves", otherMuscles: "Ankle Stabilizers" },
+          { name: "Skaters (Weighted Optional)", description: "Lateral bounds or step-behind reps; maintain knee alignment. Load when ready.", primaryTarget: "Quads/Glutes (Lateral)", otherMuscles: "Hip Stabilizers, Calves" },
+          { name: "Deadlift (Conventional)", description: "Bar over mid-foot; brace; push floor; keep bar close; stand tall.", primaryTarget: "Posterior Chain (Glutes/Hams)", otherMuscles: "Spinal Erectors, Lats, Core" }
+        ],
+        "Core": [
+          { name: "Plank", description: "Forearms; straight line; brace; don’t let hips sag.", primaryTarget: "Abdominals/Obliques", otherMuscles: "Shoulders, Glutes" },
+          { name: "Sit-ups", description: "Controlled up/down; avoid yanking neck.", primaryTarget: "Abdominals", otherMuscles: "Hip Flexors" },
+          { name: "Roman Chair Leg Raises", description: "Posterior tilt; raise legs; control down.", primaryTarget: "Lower Abs", otherMuscles: "Hip Flexors" },
+          { name: "Mason Twists (Russian Twists)", description: "Lean back; rotate torso side-to-side; keep hips stable.", primaryTarget: "Obliques", otherMuscles: "Transverse Abdominis, Hip Flexors" }
+        ]
+      },
+      running: [ { name: "Running", description: "Outdoor or treadmill run.", primaryTarget: "Cardiovascular Endurance" } ],
+      stretching: [
+        { name: "Ardha Matsyendrasana (Half Lord of the Fishes)", description: "Seated spinal twist; lengthen spine and rotate gently.", primaryTarget: "Spinal Rotators/Obliques", otherMuscles: "Glute Medius, Piriformis" },
+        { name: "Surya Namaskar (Sun Salutation)", description: "Flow sequence; controlled breath; repeat rounds smoothly.", primaryTarget: "Full-body Mobility", otherMuscles: "Shoulders, Hamstrings, Hips" },
+        { name: "Chakrasana (Wheel Pose)", description: "Backbend with hands/feet on floor; lift chest and hips.", primaryTarget: "Hip Flexors/Abdominals (stretch)", otherMuscles: "Chest, Shoulders" },
+        { name: "Padangusthasana (Big Toe Pose)", description: "Standing forward fold grabbing big toes; hinge from hips.", primaryTarget: "Hamstrings/Calves", otherMuscles: "Lower Back" },
+        { name: "Dhanurasana (Bow Pose)", description: "Prone; grab ankles; lift chest and thighs.", primaryTarget: "Hip Flexors/Quads (stretch), Spinal Extensors", otherMuscles: "Chest, Shoulders" },
+        { name: "Yogamudrasana", description: "Seated forward fold in lotus/half-lotus; hinge deeply.", primaryTarget: "Thoracolumbar Fascia/Hamstrings (stretch)", otherMuscles: "Hips" },
+        { name: "Bhujangasana (Cobra Pose)", description: "Low backbend; elbows bent; lift chest forward/up.", primaryTarget: "Spinal Extensors (mobilize)", otherMuscles: "Chest, Hip Flexors (stretch)" },
+        { name: "Adho Mukha Svanasana (Downward Dog)", description: "Inverted V; press heels toward floor; lengthen spine.", primaryTarget: "Hamstrings/Calves (stretch)", otherMuscles: "Shoulders" },
+        { name: "Supta Padmasana (Reclined Lotus)", description: "Supine lotus; gentle pressure toward floor.", primaryTarget: "Hips (external rotation)", otherMuscles: "Lower Back (relaxation)" }
+      ]
+    };
+    // ===============================================================
+
+    const allExercisesMap = {};
+    for (const activityType in workoutRoutine) {
+      if (activityType === 'strength') {
+        for (const group in workoutRoutine.strength) {
+          workoutRoutine.strength[group].forEach(ex => {
+            allExercisesMap[ex.name] = { ...ex, activityType: 'strength', dayType: group };
+          });
+        }
+      } else {
+        workoutRoutine[activityType].forEach(ex => { allExercisesMap[ex.name] = { ...ex, activityType: activityType }; });
+      }
+    }
+
+    function todayStr() { const d = new Date(); d.setHours(0,0,0,0); return d.toISOString().split('T')[0]; }
+
+    function setupInitialUI() {
+      elements.logDateInput.valueAsDate = new Date();
+      elements.chartDateSelect.valueAsDate = new Date();
+      toggleInputGroups();
+      attachDerivedCalcs();
+      loadAndRefreshUI();
+      // PWA: register service worker once UI is up
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./service-worker.js');
+      }
+    }
+
+    function loadAndRefreshUI() {
+      loadWorkoutLogs(); // render only today's entries
+      const uniqueExercises = getUniqueLoggedExercises();
+      populateDropdown(elements.chartExerciseSelect, uniqueExercises, '-- Select an activity --');
+      populateDropdown(elements.prExerciseSelect, uniqueExercises, '-- Select an Exercise --');
+      populateStrengthVolumeFilter();
+      displayLast7DaysHistory();
+      renderChart();
+      elements.prStatsDisplay.innerHTML = `<p class="text-gray-500 text-center">Select an exercise above to see your records.</p>`;
+    }
+
+    function populateDropdown(selectElement, optionsArray, defaultText) {
+      const currentValue = selectElement.value;
+      selectElement.innerHTML = `<option value="">${defaultText}</option>`;
+      optionsArray.forEach(item => {
+        const option = document.createElement('option');
+        option.value = item; option.textContent = item;
+        selectElement.appendChild(option);
+      });
+      selectElement.value = currentValue;
+    }
+
+    function getUniqueLoggedExercises() {
+      const storedLogs = JSON.parse(localStorage.getItem('workoutLogs')) || [];
+      return [...new Set(storedLogs.map(log => log.exercise))].sort();
+    }
+
+    function toggleInputGroups() {
+      const selectedType = elements.activityTypeSelect.value;
+      [elements.strengthInputs, elements.runningInputs, elements.stretchingInputs].forEach(el => el.style.display = 'none');
+      [elements.strengthDayTypeDiv, elements.customExerciseNameInput, elements.exerciseDescriptionDisplay].forEach(el => el.classList.add('hidden'));
+
+      if (selectedType === 'strength') {
+        elements.strengthInputs.style.display = 'grid';
+        elements.strengthDayTypeDiv.classList.remove('hidden');
+        populateStrengthDayTypeDropdown();
+        populateExerciseDropdown();
+      } else {
+        (selectedType === 'running' ? elements.runningInputs : elements.stretchingInputs).style.display = 'grid';
+        populateExerciseDropdown();
+      }
+    }
+
+    function populateStrengthDayTypeDropdown() {
+      elements.strengthDayTypeSelect.innerHTML = '<option value="" disabled selected>-- Select a group --</option>';
+      for (const group in workoutRoutine.strength) {
+        const option = document.createElement('option');
+        option.value = group; option.textContent = group;
+        elements.strengthDayTypeSelect.appendChild(option);
+      }
+    }
+
+    function populateExerciseDropdown() {
+      const selectedType = elements.activityTypeSelect.value;
+      let exercises = [];
+      if (selectedType === 'strength') {
+        const selectedGroup = elements.strengthDayTypeSelect.value;
+        if (selectedGroup) exercises = workoutRoutine.strength[selectedGroup];
+      } else {
+        exercises = workoutRoutine[selectedType] || [];
+      }
+      elements.exerciseNameSelect.innerHTML = '<option value="" disabled selected>Select an exercise...</option>';
+      exercises.forEach(ex => {
+        const option = document.createElement('option');
+        option.value = ex.name; option.textContent = ex.name;
+        elements.exerciseNameSelect.appendChild(option);
+      });
+      const otherOption = document.createElement('option');
+      otherOption.value = "Other"; otherOption.textContent = "Other (Enter Custom)";
+      elements.exerciseNameSelect.appendChild(otherOption);
+      elements.exerciseDescriptionDisplay.classList.add('hidden');
+    }
+
+    function populateStrengthVolumeFilter() {
+      const storedLogs = JSON.parse(localStorage.getItem('workoutLogs')) || [];
+      elements.strengthVolumeFilterSelect.innerHTML = '<option value="all">All Strength</option>';
+      Object.keys(workoutRoutine.strength).forEach(group => {
+        const option = document.createElement('option');
+        option.value = group; option.textContent = `Group: ${group}`;
+        elements.strengthVolumeFilterSelect.appendChild(option);
+      });
+      const uniqueStrength = [...new Set(storedLogs.filter(l => l.activityType === 'strength').map(l => l.exercise))].sort();
+      uniqueStrength.forEach(exercise => {
+        const option = document.createElement('option');
+        option.value = exercise; option.textContent = `Exercise: ${exercise}`;
+        elements.strengthVolumeFilterSelect.appendChild(option);
+      });
+    }
+
+    function displaySelectedPr(exerciseName) {
+      if (!exerciseName) {
+        elements.prStatsDisplay.innerHTML = `<p class="text-gray-500 text-center">Select an exercise above to see your records.</p>`;
+        return;
+      }
+      const exerciseLogs = (JSON.parse(localStorage.getItem('workoutLogs')) || []).filter(log => log.exercise === exerciseName);
+      if (exerciseLogs.length === 0) {
+        elements.prStatsDisplay.innerHTML = `<p class="text-gray-500 text-center">No records found for ${exerciseName}.</p>`;
+        return;
+      }
+
+      let pr = { maxWeight: 0, maxVolume: 0 };
+      exerciseLogs.forEach(log => {
+        if (log.activityType === 'strength') {
+          if (log.weight > pr.maxWeight) {
+            pr.maxWeight = log.weight; pr.maxWeightDate = new Date(log.date + 'T00:00:00').toLocaleDateString();
+          }
+          const volume = log.weight * log.reps * log.sets;
+          if (volume > pr.maxVolume) {
+            pr.maxVolume = volume; pr.maxVolumeDate = new Date(log.date + 'T00:00:00').toLocaleDateString();
+          }
+        }
+      });
+
+      let content = `<strong>${exerciseName}</strong><br>`;
+      if (pr.maxWeight > 0) content += `Max Weight: ${pr.maxWeight} lbs <em class="text-xs text-gray-500">(on ${pr.maxWeightDate})</em><br>`;
+      if (pr.maxVolume > 0) content += `Max Volume: ${pr.maxVolume} <em class="text-xs text-gray-500">(on ${pr.maxVolumeDate})</em>`;
+      elements.prStatsDisplay.innerHTML = `<div class="pr-entry">${content.trim().replace(/<br>$/, '')}</div>`;
+    }
+
+    function attachDerivedCalcs() {
+      const recalc = () => {
+        const dist = parseFloat(elements.distanceInput.value);
+        const mins = parseFloat(elements.runTimeInput.value);
+        if (!isNaN(dist) && !isNaN(mins) && mins > 0) {
+          const mph = dist / (mins / 60);
+          elements.averageSpeedInput.value = mph.toFixed(2);
+        } else {
+          elements.averageSpeedInput.value = '';
+        }
+      };
+      elements.distanceInput.addEventListener('input', recalc);
+      elements.runTimeInput.addEventListener('input', recalc);
+    }
+
+    function addWorkoutLog() {
+      const logDate = elements.logDateInput.value, activityType = elements.activityTypeSelect.value;
+      let exerciseName = elements.exerciseNameSelect.value === "Other" ? elements.customExerciseNameInput.value.trim() : elements.exerciseNameSelect.value;
+      let dayType = activityType === 'strength' ? elements.strengthDayTypeSelect.value : null;
+
+      if (!logDate || !activityType || !exerciseName || (activityType === 'strength' && !dayType)) return alert("Please fill in all required fields.");
+
+      let newLog = { id: Date.now().toString(), date: logDate, activityType, dayType, exercise: exerciseName, timestamp: new Date().toISOString() };
+
+      if (activityType === 'strength') {
+        const sets = parseInt(elements.setsInput.value), reps = parseInt(elements.repsInput.value), weight = parseFloat(elements.weightInput.value);
+        if (isNaN(sets) || isNaN(reps) || isNaN(weight)) return alert("Please enter valid numbers for sets, reps, and weight.");
+        Object.assign(newLog, { sets, reps, weight });
+      } else if (activityType === 'running') {
+        const distance = parseFloat(elements.distanceInput.value);
+        const runTime = parseFloat(elements.runTimeInput.value);
+        if (isNaN(distance) || isNaN(runTime) || runTime <= 0) return alert("Enter valid distance and time.");
+        const averageSpeed = distance / (runTime / 60);
+        Object.assign(newLog, { distance, runTime, averageSpeed: parseFloat(averageSpeed.toFixed(2)) });
+      } else if (activityType === 'stretching') {
+        const holdTime = parseInt(elements.holdTimeInput.value);
+        const stretchReps = parseInt(elements.stretchRepsInput.value);
+        if (isNaN(holdTime) || isNaN(stretchReps)) return alert("Enter valid hold time and repetitions.");
+        Object.assign(newLog, { holdTime, stretchReps });
+      }
+
+      const logs = JSON.parse(localStorage.getItem('workoutLogs')) || [];
+      logs.push(newLog);
+      localStorage.setItem('workoutLogs', JSON.stringify(logs));
+
+      elements.setsInput.value = ''; elements.repsInput.value = ''; elements.weightInput.value = '';
+      elements.distanceInput.value = ''; elements.runTimeInput.value = ''; elements.averageSpeedInput.value = '';
+      elements.holdTimeInput.value = ''; elements.stretchRepsInput.value = '';
+      if (activityType === 'strength') elements.repsInput.focus();
+
+      loadAndRefreshUI();
+    }
+
+    // Only render today's logs here (storage keeps ALL)
+    function loadWorkoutLogs() {
+      const storedLogs = JSON.parse(localStorage.getItem('workoutLogs')) || [];
+      const today = todayStr();
+      const todaysLogs = storedLogs
+        .filter(l => l.date === today)
+        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+      elements.workoutLogsDiv.innerHTML = '';
+      elements.noLogsMessage.style.display = todaysLogs.length === 0 ? 'block' : 'none';
+
+      todaysLogs.forEach(log => {
+        const logEntry = document.createElement('div');
+        logEntry.className = 'log-entry';
+        const formattedDate = new Date(log.date + 'T00:00:00').toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+        let detailsHtml = '';
+        if (log.activityType === 'strength') detailsHtml = `<p>Sets: ${log.sets} | Reps: ${log.reps} | Weight: ${log.weight} lbs</p>`;
+        if (log.activityType === 'running') detailsHtml = `<p>Distance: ${log.distance} mi | Time: ${log.runTime} min | Avg Speed: ${log.averageSpeed} mph</p>`;
+        if (log.activityType === 'stretching') detailsHtml = `<p>Hold Time: ${log.holdTime} sec | Reps: ${log.stretchReps}</p>`;
+        logEntry.innerHTML = `<span class="text-gray-500 text-sm">${formattedDate} (${log.dayType || log.activityType})</span>
+                              <strong class="text-lg">${log.exercise}</strong>
+                              ${detailsHtml}
+                              <button class="delete-log-btn" data-id="${log.id}">✕</button>`;
+        elements.workoutLogsDiv.appendChild(logEntry);
+      });
+    }
+
+    function deleteWorkoutLog(idToDelete) {
+      let logs = JSON.parse(localStorage.getItem('workoutLogs')) || [];
+      localStorage.setItem('workoutLogs', JSON.stringify(logs.filter(log => log.id !== idToDelete)));
+      loadAndRefreshUI();
+    }
+
+    function renderChart() {
+      if (progressChartInstance) progressChartInstance.destroy();
+
+      const chartType = elements.chartTypeSelect.value;
+      elements.individualChartOptions.style.display = 'none';
+      elements.strengthVolumeFilterOptions.classList.add('hidden');
+
+      const showNoData = (message = "No data available to display.") => {
+        elements.progressChartCanvas.style.visibility = 'hidden';
+        elements.noChartDataMessage.textContent = message;
+        elements.noChartDataMessage.classList.remove('hidden');
+      };
+      const showCanvas = () => {
+        elements.progressChartCanvas.style.visibility = 'visible';
+        elements.noChartDataMessage.classList.add('hidden');
+      };
+
+      switch (chartType) {
+        case 'individual': {
+          elements.individualChartOptions.style.display = 'grid';
+          const selectedExercise = elements.chartExerciseSelect.value;
+          const selectedDate = elements.chartDateSelect.value;
+          if (selectedExercise && selectedDate) renderIndividualProgressChart(selectedExercise, selectedDate, showCanvas, showNoData);
+          else showNoData("Select an activity and a date to view the session chart.");
+          break;
+        }
+        case 'overallStrengthVolume': {
+          elements.strengthVolumeFilterOptions.classList.remove('hidden');
+          renderOverallChart('strength', 'Daily Strength Volume (lbs)', '#8b5cf6', showCanvas, showNoData);
+          break;
+        }
+        case 'overallRunningDistance':
+          renderOverallChart('running', 'Daily Running Distance (miles)', '#f97316', showCanvas, showNoData);
+          break;
+        case 'overallStretchingTime':
+          renderOverallChart('stretching', 'Daily Stretching Time (seconds)', '#06b6d4', showCanvas, showNoData);
+          break;
+      }
+    }
+
+    function renderIndividualProgressChart(exerciseName, selectedDate, showCanvas, showNoData) {
+      const logs = (JSON.parse(localStorage.getItem('workoutLogs')) || [])
+        .filter(log => log.exercise === exerciseName && log.date === selectedDate && log.activityType === 'strength')
+        .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+
+      if (logs.length === 0) { showNoData(`No sets of "${exerciseName}" found for ${selectedDate}.`); return; }
+      showCanvas();
+
+      const labels = logs.map((_, i) => `Set ${i + 1}`);
+      const weights = logs.map(l => l.weight);
+      const reps = logs.map(l => l.reps);
+      const volumes = logs.map(l => l.weight * l.reps);
+
+      // Tiny value-labels plugin
+      const valueLabelsPlugin = {
+        id: 'valueLabels',
+        afterDatasetsDraw(chart) {
+          const { ctx } = chart; ctx.save();
+          chart.data.datasets.forEach((ds, di) => {
+            const meta = chart.getDatasetMeta(di);
+            meta.data.forEach((el, idx) => {
+              const label = (ds._valueLabels && ds._valueLabels[idx]) ? ds._valueLabels[idx] : null;
+              if (!label) return;
+              const { x, y } = el.tooltipPosition();
+              const yOffset = ds.type === 'bar' ? -6 : -10;
+              ctx.font = '12px Inter, system-ui, -apple-system, Segoe UI, Roboto';
+              ctx.fillStyle = '#334155';
+              ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+              ctx.fillText(label, x, y + yOffset);
+            });
+          });
+          ctx.restore();
+        }
+      };
+
+      const view = elements.individualViewMode.value || 'barsLine';
+
+      if (view === 'volume') {
+        progressChartInstance = new Chart(elements.progressChartCanvas, {
+          type: 'bar',
+          data: { labels, datasets: [{ label: 'Volume (lb·reps)', data: volumes, _valueLabels: logs.map(l => `${l.weight}×${l.reps}=${l.weight*l.reps}`) }] },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            scales: { y: { title: { display: true, text: 'Volume (lb·reps)' } } },
+            plugins: {
+              tooltip: {
+                callbacks: {
+                  afterBody: (items) => {
+                    const i = items[0].dataIndex;
+                    return `Weight × Reps = ${weights[i]} × ${reps[i]} = ${volumes[i]} lb·reps`;
+                  }
+                }
+              }
+            }
+          },
+          plugins: [valueLabelsPlugin]
+        });
+        return;
+      }
+
+      // Bars for weight + line for reps
+      progressChartInstance = new Chart(elements.progressChartCanvas, {
+        data: {
+          labels,
+          datasets: [
+            { type: 'bar', label: 'Weight (lbs)', data: weights, yAxisID: 'yW', _valueLabels: weights.map(w => `${w} lb`) },
+            { type: 'line', label: 'Reps', data: reps, yAxisID: 'yR', tension: 0.3, _valueLabels: reps.map(r => `${r} reps`) }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          scales: {
+            yW: { position: 'left', title: { display: true, text: 'Weight (lbs)' } },
+            yR: { position: 'right', title: { display: true, text: 'Reps' }, grid: { drawOnChartArea: false } }
+          },
+          plugins: {
+            tooltip: { callbacks: { afterBody: (items) => { const i = items[0].dataIndex; return `Volume: ${volumes[i]} lb·reps`; } } },
+            legend: { labels: { boxWidth: 14 } }
+          }
+        },
+        plugins: [valueLabelsPlugin]
+      });
+    }
+
+    function renderOverallChart(activity, label, color, showCanvas, showNoData) {
+      let logs = (JSON.parse(localStorage.getItem('workoutLogs')) || []).filter(log => log.activityType === activity);
+
+      if (activity === 'strength') {
+        const filterValue = elements.strengthVolumeFilterSelect.value;
+        if (filterValue && filterValue !== 'all') {
+          if (Object.keys(workoutRoutine.strength).includes(filterValue)) logs = logs.filter(log => log.dayType === filterValue);
+          else logs = logs.filter(log => log.exercise === filterValue);
+        }
+      }
+
+      const dailyData = {};
+      logs.forEach(log => {
+        if (!dailyData[log.date]) dailyData[log.date] = 0;
+        if (activity === 'strength') dailyData[log.date] += (log.weight * log.reps * log.sets);
+        if (activity === 'running') dailyData[log.date] += log.distance || 0;
+        if (activity === 'stretching') dailyData[log.date] += log.holdTime || 0;
+      });
+      const sortedDates = Object.keys(dailyData).sort((a, b) => new Date(a) - new Date(b));
+      if (sortedDates.length === 0) return showNoData();
+
+      showCanvas();
+      const chartLabels = sortedDates.map(date => new Date(date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+      const chartValues = sortedDates.map(date => dailyData[date]);
+
+      progressChartInstance = new Chart(elements.progressChartCanvas, {
+        type: 'line',
+        data: { labels: chartLabels, datasets: [{ label, data: chartValues, borderColor: color, fill: false }] },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+    }
+
+    // --- Event Listeners ---
+    elements.addLogBtn.addEventListener('click', addWorkoutLog);
+    elements.workoutLogsDiv.addEventListener('click', (e) => { if (e.target.classList.contains('delete-log-btn')) deleteWorkoutLog(e.target.dataset.id); });
+    elements.activityTypeSelect.addEventListener('change', toggleInputGroups);
+    elements.strengthDayTypeSelect.addEventListener('change', populateExerciseDropdown);
+    elements.prExerciseSelect.addEventListener('change', (e) => displaySelectedPr(e.target.value));
+    elements.exerciseNameSelect.addEventListener('change', (e) => {
+      if (e.target.value === "Other") {
+        elements.customExerciseNameInput.classList.remove('hidden'); elements.customExerciseNameInput.focus();
+        elements.exerciseDescriptionDisplay.classList.add('hidden');
+      } else {
+        elements.customExerciseNameInput.classList.add('hidden');
+        const exerciseData = allExercisesMap[e.target.value] || {};
+        let { description, primaryTarget, otherMuscles } = exerciseData;
+        if (description || primaryTarget) {
+          elements.exerciseDescriptionDisplay.innerHTML =
+            `<b>How-to:</b> ${description || 'N/A'}<br><b>Primary Target:</b> ${primaryTarget || 'N/A'}<br><b>Other Muscles:</b> ${otherMuscles || 'N/A'}`;
+          elements.exerciseDescriptionDisplay.classList.remove('hidden');
+        } else {
+          elements.exerciseDescriptionDisplay.classList.add('hidden');
+        }
+      }
+    });
+    [elements.chartTypeSelect, elements.chartExerciseSelect, elements.chartDateSelect, elements.strengthVolumeFilterSelect, elements.individualViewMode]
+      .forEach(el => el.addEventListener('change', renderChart));
+
+    window.onload = setupInitialUI;
+  </script>
+</body>
+</html>
